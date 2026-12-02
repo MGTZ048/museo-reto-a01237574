@@ -17,7 +17,7 @@ const CONFIG = {
   INSTAGRAM: '#',
   FACEBOOK: '#',
   TIKTOK: '#',
-  CAPACITY: 2,             // equipos por horario (PRD, sección 14)
+  CAPACITY: 5,             // equipos por horario
   PRICE_DAY: 80,
   PRICE_NIGHT: 100,
 };
@@ -37,7 +37,7 @@ const moreIds = new Set($$('[data-tab-link]', moreSheet).map(a => a.dataset.tabL
 let current = null;
 
 // Elementos que entran con fade + subir un poco, escalonados dentro de cada pantalla
-const REVEAL = '.clock--big, h1, h2, .eyebrow, .lead, .hero__ctas, .menu-card, .steps li, .facts, .card, .note, .booking, .why li, .form, .faq';
+const REVEAL = '.clock--big, h1, h2, .eyebrow, .lead, .hero__ctas, .cupo, .steps li, .facts, .card, .booking, .why li, .form, .faq';
 panels.forEach(p => {
   $$(REVEAL, p).forEach((el, i) => {
     el.classList.add('r');
@@ -356,7 +356,7 @@ $('#confirm').addEventListener('click', async () => {
 $('#new-booking').addEventListener('click', () => {
   $$('.step input[type="text"], .step input[type="email"], .step input[type="tel"]').forEach(i => i.value = '');
   $('#cap-privacy').checked = false;
-  $('input[name="team-size"][value="4"]').checked = true;
+  $('input[name="team-size"][value="5"]').checked = true;
   state.slot = null;
   goTo(1);
 });

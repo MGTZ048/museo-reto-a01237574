@@ -189,29 +189,7 @@ body[data-tab="inicio"] .appbar .clock--sm { visibility: hidden; width: 0; margi
 .home h1 { font-size: clamp(2rem, 8.6vw, 4.4rem); max-width: 15ch; margin-bottom: .45em; }
 .lead { font-size: 1.02rem; max-width: 46ch; color: var(--ink-2); }
 .home .lead { color: rgba(241, 232, 214, .82); }
-.hero__ctas { display: flex; flex-wrap: wrap; gap: 10px; margin: 26px 0 40px; }
-
-.menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.menu-card {
-  position: relative; isolation: isolate; overflow: hidden;
-  display: flex; flex-direction: column; justify-content: flex-end; gap: 4px;
-  min-height: 112px; padding: 14px;
-  text-decoration: none; color: var(--ink);
-  border: 1px solid var(--line-2); background: var(--bg);
-  transition: border-color .35s var(--ease);
-}
-.menu-card::before {
-  content: ""; position: absolute; inset: 0; z-index: -2;
-  background: var(--img) var(--pos, center) / cover no-repeat;
-  filter: grayscale(.3) sepia(.15) brightness(.75);
-  transition: transform .8s var(--ease);
-}
-.menu-card::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(14, 13, 12, .35), rgba(14, 13, 12, .88)); }
-.menu-card .icon { position: absolute; top: 12px; right: 12px; width: 22px; height: 22px; color: var(--gold); }
-.menu-card__n { font: 500 .66rem/1 var(--sans); letter-spacing: .22em; color: var(--gold); }
-.menu-card__t { font: 500 1.02rem/1.2 var(--serif); }
-.menu-card:hover, .menu-card:focus-visible { border-color: var(--gold); }
-.menu-card:hover::before { transform: scale(1.06); }
+.hero__ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
 
 /* ---------- Encabezados de sección ---------- */
 .eyebrow {
@@ -244,9 +222,15 @@ body[data-tab="inicio"] .appbar .clock--sm { visibility: hidden; width: 0; margi
 .card__tag { font-size: .72rem; font-weight: 500; text-transform: uppercase; letter-spacing: .28em; color: var(--gold); margin-bottom: 10px; }
 .card__price { font: 500 3rem/1 var(--serif); margin-bottom: 20px; }
 .card__price small { font: 400 .85rem var(--sans); color: var(--ink-3); }
-.note { margin: 32px auto 0; font: italic 400 1.15rem/1.5 var(--serif); text-align: center; color: var(--ink-2); max-width: 36ch; }
 
 /* ---------- Reserva ---------- */
+.cupo {
+  display: inline-flex; align-items: flex-start; gap: 10px;
+  margin: 4px 0 14px; padding: 10px 14px;
+  border: 1px solid rgba(200, 162, 76, .5); background: rgba(14, 13, 12, .6);
+  color: var(--ink); font-size: .9rem; letter-spacing: .02em;
+}
+.cupo .icon { color: var(--gold); margin-top: 2px; }
 .booking { margin-top: 28px; background: rgba(14, 13, 12, .82); border: 1px solid var(--line-2); padding: 24px 18px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .progress { list-style: none; padding: 0; margin: 0 0 24px; display: flex; gap: 8px; }
 .progress li { flex: 1; font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); border-top: 1px solid var(--line-2); padding-top: 10px; }
@@ -288,7 +272,7 @@ body[data-tab="inicio"] .appbar .clock--sm { visibility: hidden; width: 0; margi
 .field__error { display: block; color: var(--error); font-size: .8rem; margin-top: 6px; }
 .field__error:empty { display: none; }
 
-.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.seg { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .seg input { position: absolute; opacity: 0; }
 .seg span { display: grid; place-content: center; min-height: 50px; cursor: pointer; border: 1px solid var(--line-2); font: 500 1.1rem var(--serif); transition: background-color .3s, border-color .3s, color .3s; }
 .seg input:checked + span { background: var(--gold); border-color: var(--gold); color: #14120f; }
@@ -347,7 +331,8 @@ body[data-tab="inicio"] .appbar .clock--sm { visibility: hidden; width: 0; margi
 .faq details[open] summary::after { transform: translateY(-50%) rotate(45deg); }
 .faq details p { color: var(--ink-2); padding: 0 40px 8px 4px; }
 
-/* ---------- Pie ---------- */
+/* ---------- Pie (solo en Inicio) ---------- */
+body:not([data-tab="inicio"]) .footer { display: none; }
 .footer { position: relative; z-index: 1; background: var(--bg-alt); padding: 64px 0 calc(var(--bottom) + 40px); border-top: 1px solid var(--line); }
 .footer .wrap { max-width: 1160px; margin: 0 auto; padding: 0 var(--gutter); }
 .footer__grid { display: grid; gap: 36px; }
@@ -380,8 +365,6 @@ body[data-tab="inicio"] .appbar .clock--sm { visibility: hidden; width: 0; margi
 @media (min-width: 768px) {
   :root { --gutter: 40px; --top: 64px; }
   .bgi--hero { --img: url("../assets/hero.webp"); }
-  .menu-grid { grid-template-columns: repeat(3, 1fr); gap: 12px; }
-  .menu-card { min-height: 128px; padding: 18px; }
   .cards { grid-template-columns: 1fr 1fr; gap: 20px; }
   .card { padding: 40px 34px; }
   .slots { grid-template-columns: 1fr 1fr; }
@@ -428,11 +411,7 @@ body[data-tab="inicio"] .appbar .clock--sm { visibility: hidden; width: 0; margi
       linear-gradient(90deg, rgba(14, 13, 12, .85) 0%, rgba(14, 13, 12, .5) 45%, rgba(14, 13, 12, .15) 100%),
       linear-gradient(180deg, rgba(14, 13, 12, .35) 0%, transparent 30%, transparent 55%, rgba(14, 13, 12, .9) 100%);
   }
-  .home { display: grid; grid-template-columns: 1.05fr 1fr; column-gap: 64px; align-items: end; }
-  .home > :not(.menu-grid) { grid-column: 1; }
-  .home .menu-grid { grid-column: 2; grid-row: 1 / span 4; align-self: end; grid-template-columns: 1fr 1fr; }
-  .hero__ctas { margin-bottom: 0; }
-  .menu-card { min-height: 132px; }
+  .home h1 { max-width: 14ch; }
   .why { max-width: 520px; }
   .footer { padding-bottom: 56px; }
   .footer__bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; align-items: center; }
