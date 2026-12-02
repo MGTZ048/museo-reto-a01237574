@@ -2,17 +2,19 @@
 <html lang="es-MX">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e0d0c">
   <title>Los Secretos del Arocena · Escape room en el Museo Arocena</title>
   <meta name="description" content="Escape room por equipos dentro del Museo Arocena, Torreón. 60 minutos, 4 a 6 personas, 5 a 6 acertijos. Reserva tu horario.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="assets/hero-sm.webp" media="(max-width: 767px)">
+  <link rel="preload" as="image" href="assets/hero.webp" media="(min-width: 768px)">
   <link rel="stylesheet" href="css/styles.css">
 </head>
-<body>
+<body data-tab="inicio">
 
-  <!-- Íconos de línea fina (llave, candado, lupa, reloj, grupo) -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 20 3m-3 3 3 3m-6 0 2 2"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 14.5v2.5"/></symbol>
@@ -27,58 +29,87 @@
     <symbol id="i-fb" viewBox="0 0 24 24"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z"/></symbol>
     <symbol id="i-tt" viewBox="0 0 24 24"><path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5M14 3c.5 2.8 2.4 4.5 5 4.8"/></symbol>
   </svg>
+  <!-- Íconos de navegación -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M5.5 9v11h13V9"/><path d="M10 20v-5.5h4V20"/></symbol>
+    <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3.5 7.5h17v3a1.8 1.8 0 0 0 0 3.5v3h-17v-3a1.8 1.8 0 0 0 0-3.5z"/><path d="M14.5 7.5v9" stroke-dasharray="1.5 2"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8"/><circle cx="12" cy="17" r=".5"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/></symbol>
+  </svg>
 
   <a class="skip" href="#contenido">Saltar al contenido</a>
 
-  <!-- 7.1 Menú superior -->
-  <header class="nav" id="top">
-    <div class="nav__inner">
-      <a href="#top" class="nav__logo">Los Secretos <span>del Arocena</span></a>
-      <button class="nav__toggle" aria-expanded="false" aria-controls="menu" aria-label="Abrir menú">
-        <span></span><span></span><span></span>
-      </button>
-      <nav id="menu" class="nav__menu" aria-label="Principal">
-        <a href="#como-funciona">Cómo funciona</a>
-        <a href="#precios">Precios</a>
-        <a href="#horarios">Horarios</a>
-        <a href="#grupos">Escuelas y empresas</a>
-        <a href="#preguntas">Preguntas</a>
-        <a href="#horarios" class="btn btn--gold btn--sm">Reservar</a>
+  <!-- Barra superior: casita, reloj, pestañas (computadora) y Reservar -->
+  <header class="appbar">
+    <div class="appbar__inner">
+      <a href="#inicio" class="home-btn" data-tab-link="inicio" aria-label="Inicio">
+        <svg class="icon"><use href="#i-home"/></svg>
+      </a>
+      <span class="clock clock--sm" data-clock aria-hidden="true">
+        <svg class="icon icon--xs"><use href="#i-clock"/></svg><span class="clock__t">60:00</span>
+      </span>
+      <a href="#inicio" class="appbar__logo">Los Secretos <em>del Arocena</em></a>
+      <nav class="tabs" aria-label="Secciones">
+        <a href="#como-funciona" data-tab-link="como-funciona">Cómo funciona</a>
+        <a href="#precios" data-tab-link="precios">Precios</a>
+        <a href="#horarios" data-tab-link="horarios">Horarios</a>
+        <a href="#por-que" data-tab-link="por-que"><span class="l-long">¿Por qué es diferente?</span><span class="l-short">Por qué</span></a>
+        <a href="#grupos" data-tab-link="grupos"><span class="l-long">Escuelas y empresas</span><span class="l-short">Grupos</span></a>
+        <a href="#preguntas" data-tab-link="preguntas">Preguntas</a>
       </nav>
+      <a href="#horarios" class="btn btn--gold btn--sm appbar__cta">Reservar</a>
     </div>
   </header>
 
   <main id="contenido">
 
-    <!-- 7.2 Hero: una sola imagen oscura a pantalla completa (referencia Zara) -->
-    <section class="hero" aria-labelledby="hero-title">
-      <!-- Foto provisional (Unsplash). Para usar una del museo, reemplaza assets/hero.webp y assets/hero-sm.webp -->
-      <picture class="hero__bg">
-        <source media="(max-width: 767px)" srcset="assets/hero-sm.webp">
-        <img src="assets/hero.webp" width="1600" height="1065" fetchpriority="high"
-             alt="Sala de museo en penumbra con pinturas antiguas iluminadas y bancas al centro.">
-      </picture>
-      <div class="hero__content">
-        <p class="hero__timer" aria-label="60 minutos">60:00</p>
-        <h1 id="hero-title">¿Podrán descubrir el secreto del museo en 60&nbsp;minutos?</h1>
-        <p class="hero__sub">Un escape room por equipos dentro del Museo Arocena. Observa las obras, resuelve los acertijos y descubre lo que la colección esconde.</p>
+    <!-- INICIO: reloj protagonista, título y menú de opciones -->
+    <section class="panel panel--home" id="inicio" data-panel aria-labelledby="hero-title">
+      <div class="bgi bgi--hero" role="img" aria-label="Sala de museo en penumbra con pinturas antiguas iluminadas y bancas al centro."></div>
+      <div class="panel__inner home">
+        <p class="clock clock--big" data-clock aria-label="Cuenta regresiva de 60 minutos"><span class="clock__t">60:00</span></p>
+        <h1 id="hero-title" tabindex="-1">¿Podrán descubrir el secreto del museo en 60&nbsp;minutos?</h1>
+        <p class="lead">Un escape room por equipos dentro del Museo Arocena. Observa las obras, resuelve los acertijos y descubre lo que la colección esconde.</p>
         <div class="hero__ctas">
           <a href="#horarios" class="btn btn--gold">Reservar ahora</a>
           <a href="#como-funciona" class="btn btn--ghost">¿Cómo funciona?</a>
         </div>
+
+        <nav class="menu-grid" aria-label="Elige qué quieres ver">
+          <a href="#como-funciona" class="menu-card" style="--img:url('/assets/llaves.webp');--pos:70% 40%">
+            <span class="menu-card__n">01</span><svg class="icon"><use href="#i-key"/></svg>
+            <span class="menu-card__t">Cómo funciona</span>
+          </a>
+          <a href="#precios" class="menu-card" style="--img:url('/assets/sala.webp');--pos:50% 45%">
+            <span class="menu-card__n">02</span><svg class="icon"><use href="#i-ticket"/></svg>
+            <span class="menu-card__t">Precios</span>
+          </a>
+          <a href="#horarios" class="menu-card" style="--img:url('/assets/hero-sm.webp');--pos:75% 50%">
+            <span class="menu-card__n">03</span><svg class="icon"><use href="#i-clock"/></svg>
+            <span class="menu-card__t">Horarios y reserva</span>
+          </a>
+          <a href="#por-que" class="menu-card" style="--img:url('/assets/escultura.webp');--pos:55% 35%">
+            <span class="menu-card__n">04</span><svg class="icon"><use href="#i-spark"/></svg>
+            <span class="menu-card__t">¿Por qué es diferente?</span>
+          </a>
+          <a href="#grupos" class="menu-card" style="--img:url('/assets/sala.webp');--pos:20% 60%">
+            <span class="menu-card__n">05</span><svg class="icon"><use href="#i-group"/></svg>
+            <span class="menu-card__t">Escuelas y empresas</span>
+          </a>
+          <a href="#preguntas" class="menu-card" style="--img:url('/assets/llaves.webp');--pos:20% 70%">
+            <span class="menu-card__n">06</span><svg class="icon"><use href="#i-help"/></svg>
+            <span class="menu-card__t">Preguntas frecuentes</span>
+          </a>
+        </nav>
       </div>
     </section>
 
     <!-- 7.3 Cómo funciona -->
-    <section id="como-funciona" class="section section--alt">
-      <div class="wrap split">
-        <figure class="media media--tall">
-          <img src="assets/llaves.webp" width="1200" height="800" loading="lazy"
-               alt="Llaves antiguas de hierro colgadas de una argolla sobre una puerta de madera.">
-        </figure>
-        <div class="split__body">
+    <section class="panel" id="como-funciona" data-panel hidden aria-labelledby="t-como">
+      <div class="bgi" style="--img:url('/assets/llaves.webp');--pos:70% 40%"></div>
+      <div class="panel__inner panel__inner--left">
         <p class="eyebrow">La experiencia</p>
-        <h2>Cómo funciona</h2>
+        <h2 id="t-como" tabindex="-1">Cómo funciona</h2>
         <ol class="steps">
           <li>
             <svg class="icon"><use href="#i-key"/></svg>
@@ -104,15 +135,15 @@
           <li><svg class="icon icon--sm"><use href="#i-group"/></svg>4 a 6 personas</li>
           <li><svg class="icon icon--sm"><use href="#i-search"/></svg>5 a 6 acertijos</li>
         </ul>
-        </div>
       </div>
     </section>
 
     <!-- 7.4 Modalidades y precios -->
-    <section id="precios" class="section">
-      <div class="wrap">
+    <section class="panel" id="precios" data-panel hidden aria-labelledby="t-precios">
+      <div class="bgi" style="--img:url('/assets/sala.webp');--pos:50% 45%"></div>
+      <div class="panel__inner">
         <p class="eyebrow">Modalidades</p>
-        <h2>Elige tu experiencia</h2>
+        <h2 id="t-precios" tabindex="-1">Elige tu experiencia</h2>
         <div class="cards">
           <article class="card card--day">
             <p class="card__tag">De día</p>
@@ -139,10 +170,11 @@
     </section>
 
     <!-- 7.5 Horarios y reserva -->
-    <section id="horarios" class="section section--alt">
-      <div class="wrap">
+    <section class="panel" id="horarios" data-panel hidden aria-labelledby="t-horarios">
+      <div class="bgi" style="--img:url('/assets/hero.webp');--pos:85% 50%"></div>
+      <div class="panel__inner panel__inner--narrow">
         <p class="eyebrow">Próximo fin de semana</p>
-        <h2>Horarios y reserva</h2>
+        <h2 id="t-horarios" tabindex="-1">Horarios y reserva</h2>
         <p class="lead">Cada horario tiene cupo para 2 equipos. Elige el tuyo para empezar.</p>
 
         <div class="booking" id="booking">
@@ -234,14 +266,11 @@
     </section>
 
     <!-- 7.6 ¿Por qué es diferente? -->
-    <section class="section feature">
-      <figure class="feature__img">
-        <img src="assets/escultura.webp" width="1200" height="800" loading="lazy"
-             alt="Escultura antigua en blanco y negro iluminada sobre un fondo oscuro.">
-      </figure>
-      <div class="wrap feature__body">
+    <section class="panel panel--feature" id="por-que" data-panel hidden aria-labelledby="t-porque">
+      <div class="bgi" style="--img:url('/assets/escultura.webp');--pos:70% 30%"></div>
+      <div class="panel__inner panel__inner--left">
         <p class="eyebrow">Solo en La Laguna</p>
-        <h2>¿Por qué es diferente?</h2>
+        <h2 id="t-porque" tabindex="-1">¿Por qué es diferente?</h2>
         <ul class="why">
           <li>
             <svg class="icon"><use href="#i-map"/></svg>
@@ -263,15 +292,11 @@
     </section>
 
     <!-- 7.7 Escuelas y eventos privados -->
-    <section id="grupos" class="section section--alt">
-      <div class="wrap split split--reverse">
-        <figure class="media media--tall media--sticky">
-          <img src="assets/sala.webp" width="1200" height="800" loading="lazy"
-               alt="Sala de museo con un gran arco, esculturas clásicas y un ventanal al fondo.">
-        </figure>
-        <div class="split__body">
+    <section class="panel" id="grupos" data-panel hidden aria-labelledby="t-grupos">
+      <div class="bgi" style="--img:url('/assets/sala.webp');--pos:20% 60%"></div>
+      <div class="panel__inner panel__inner--narrow">
         <p class="eyebrow">Grupos</p>
-        <h2>¿Vienes con tu grupo o tu empresa?</h2>
+        <h2 id="t-grupos" tabindex="-1">¿Vienes con tu grupo o tu empresa?</h2>
         <p class="lead">Organizamos experiencias para escuelas, empresas y cumpleaños. Cuéntanos qué necesitas y te enviamos una propuesta.</p>
 
         <form class="form" id="group-form" novalidate>
@@ -328,15 +353,15 @@
           <button type="submit" class="btn btn--gold btn--block">Enviar solicitud</button>
           <p class="form__ok" id="group-ok" role="status" hidden>¡Gracias! Te contactaremos en 48 horas.</p>
         </form>
-        </div>
       </div>
     </section>
 
     <!-- 7.8 Preguntas frecuentes -->
-    <section id="preguntas" class="section">
-      <div class="wrap wrap--narrow">
+    <section class="panel" id="preguntas" data-panel hidden aria-labelledby="t-preguntas">
+      <div class="bgi" style="--img:url('/assets/llaves.webp');--pos:20% 70%"></div>
+      <div class="panel__inner panel__inner--narrow">
         <p class="eyebrow">Dudas</p>
-        <h2>Preguntas frecuentes</h2>
+        <h2 id="t-preguntas" tabindex="-1">Preguntas frecuentes</h2>
         <div class="faq">
           <details>
             <summary>¿Necesito saber de arte o historia?</summary>
@@ -398,8 +423,19 @@
     </div>
   </footer>
 
-  <!-- Botón fijo en celular -->
-  <a href="#horarios" class="sticky-cta btn btn--gold" id="sticky-cta">Reservar ahora</a>
+  <!-- Barra inferior en celular: casita + pestañas principales + "Más" -->
+  <nav class="tabbar" aria-label="Secciones">
+    <a href="#inicio" data-tab-link="inicio"><svg class="icon"><use href="#i-home"/></svg><span>Inicio</span></a>
+    <a href="#como-funciona" data-tab-link="como-funciona"><svg class="icon"><use href="#i-key"/></svg><span>Cómo funciona</span></a>
+    <a href="#precios" data-tab-link="precios"><svg class="icon"><use href="#i-ticket"/></svg><span>Precios</span></a>
+    <a href="#horarios" data-tab-link="horarios"><svg class="icon"><use href="#i-clock"/></svg><span>Horarios</span></a>
+    <button type="button" id="more-btn" aria-expanded="false" aria-controls="more-sheet"><svg class="icon"><use href="#i-more"/></svg><span>Más</span></button>
+  </nav>
+  <div class="more-sheet" id="more-sheet" hidden>
+    <a href="#por-que" data-tab-link="por-que"><svg class="icon"><use href="#i-spark"/></svg>¿Por qué es diferente?</a>
+    <a href="#grupos" data-tab-link="grupos"><svg class="icon"><use href="#i-group"/></svg>Escuelas y empresas</a>
+    <a href="#preguntas" data-tab-link="preguntas"><svg class="icon"><use href="#i-help"/></svg>Preguntas frecuentes</a>
+  </div>
 
   <!-- Aviso de privacidad -->
   <dialog id="privacy" class="privacy" aria-labelledby="privacy-title">

@@ -26,57 +26,103 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const money = n => '$' + n.toLocaleString('es-MX');
 
-/* ---------- Ambiente: menú al hacer scroll y aparición suave de secciones ---------- */
-document.documentElement.classList.add('js');
+/* ---------- Navegación: portada + pestañas a pantalla completa ---------- */
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const panels = $$('[data-panel]');
+const panelIds = new Set(panels.map(p => p.id));
+const tabLinks = $$('[data-tab-link]');
+const moreBtn = $('#more-btn');
+const moreSheet = $('#more-sheet');
+const moreIds = new Set($$('[data-tab-link]', moreSheet).map(a => a.dataset.tabLink));
+let current = null;
 
-const nav = $('.nav');
-const onScroll = () => nav.classList.toggle('is-scrolled', window.scrollY > 40);
-onScroll();
-window.addEventListener('scroll', onScroll, { passive: true });
-
-const revealGroups = [
-  '.section .eyebrow', '.section h2', '.section .lead', '.media', '.feature__img',
-  '.steps li', '.facts', '.card', '.note', '.booking', '.why li', '.form', '.faq', '.footer__grid > *',
-];
-const revealIO = 'IntersectionObserver' in window && new IntersectionObserver(entries => {
-  entries.forEach(e => {
-    if (!e.isIntersecting) return;
-    e.target.classList.add('is-visible');
-    revealIO.unobserve(e.target);
+// Elementos que entran con fade + subir un poco, escalonados dentro de cada pantalla
+const REVEAL = '.clock--big, h1, h2, .eyebrow, .lead, .hero__ctas, .menu-card, .steps li, .facts, .card, .note, .booking, .why li, .form, .faq';
+panels.forEach(p => {
+  $$(REVEAL, p).forEach((el, i) => {
+    el.classList.add('r');
+    el.style.setProperty('--i', Math.min(i, 9));
   });
-}, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
-
-$$(revealGroups.join(',')).forEach(el => {
-  // Retraso escalonado entre elementos hermanos (listas, tarjetas)
-  const sibs = [...el.parentElement.children].filter(c => c.matches(revealGroups.join(',')));
-  const i = sibs.indexOf(el);
-  if (i > 0 && el.matches('li, .card, .footer__grid > *')) el.style.setProperty('--d', `${Math.min(i, 4) * 0.12}s`);
-  if (revealIO) { el.classList.add('reveal'); revealIO.observe(el); }
 });
 
-/* ---------- Menú hamburguesa ---------- */
-const toggle = $('.nav__toggle');
-const menu = $('#menu');
-toggle.addEventListener('click', () => {
-  const open = toggle.getAttribute('aria-expanded') === 'true';
-  toggle.setAttribute('aria-expanded', String(!open));
-  toggle.setAttribute('aria-label', open ? 'Abrir menú' : 'Cerrar menú');
-  menu.classList.toggle('is-open', !open);
-});
-$$('a', menu).forEach(a => a.addEventListener('click', () => {
-  toggle.setAttribute('aria-expanded', 'false');
-  menu.classList.remove('is-open');
-}));
+function setMore(open) {
+  moreSheet.hidden = !open;
+  moreBtn.setAttribute('aria-expanded', String(open));
+}
 
-/* ---------- Botón fijo: se oculta cuando ya estás en la reserva ---------- */
-const sticky = $('#sticky-cta');
-const hideStickyOn = [$('.hero'), $('#horarios'), $('.footer')];
-const visible = new Set();
-const io = new IntersectionObserver(entries => {
-  entries.forEach(e => e.isIntersecting ? visible.add(e.target) : visible.delete(e.target));
-  sticky.classList.toggle('is-hidden', visible.size > 0);
-}, { threshold: 0.15 });
-hideStickyOn.forEach(el => io.observe(el));
+function show(id, { initial = false } = {}) {
+  const next = document.getElementById(id);
+  if (!next || !panelIds.has(id)) return;
+  setMore(false);
+  if (next === current) { window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); return; }
+
+  const prev = current;
+  current = next;
+  document.body.dataset.tab = id;
+  tabLinks.forEach(a => {
+    const on = a.dataset.tabLink === id;
+    a.classList.toggle('is-active', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  moreBtn.classList.toggle('is-active', moreIds.has(id));
+
+  const enter = () => {
+    panels.forEach(p => { if (p !== next) { p.hidden = true; p.classList.remove('is-in', 'is-leaving'); } });
+    next.hidden = false;
+    window.scrollTo(0, 0);
+    // Dos cuadros para que la transición de entrada sí se dispare
+    requestAnimationFrame(() => requestAnimationFrame(() => next.classList.add('is-in')));
+    setTimeout(() => next.classList.add('is-in'), 80);   // respaldo si la pestaña carga en segundo plano
+    if (!initial) $('h1, h2', next)?.focus({ preventScroll: true });
+  };
+
+  if (prev && !reduceMotion) {
+    prev.classList.add('is-leaving');
+    setTimeout(enter, 250);
+  } else enter();
+}
+
+function route(opts) {
+  const id = decodeURIComponent(location.hash.slice(1)) || 'inicio';
+  if (panelIds.has(id)) show(id, opts);
+  else if (!current) show('inicio', opts);
+}
+window.addEventListener('hashchange', () => route());
+
+// Tocar la pestaña en la que ya estás regresa arriba
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a) return;
+  const id = a.getAttribute('href').slice(1);
+  if (panelIds.has(id) && current && current.id === id) { e.preventDefault(); show(id); }
+});
+
+/* Menú "Más" (celular) */
+moreBtn.addEventListener('click', e => { e.stopPropagation(); setMore(moreSheet.hidden); });
+document.addEventListener('click', e => { if (!moreSheet.hidden && !moreSheet.contains(e.target)) setMore(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !moreSheet.hidden) { setMore(false); moreBtn.focus(); } });
+
+route({ initial: true });
+
+/* ---------- Reloj de 60:00: uno solo para toda la página ---------- */
+// Corre desde que se abre la página, no se reinicia al cambiar de pestaña
+// y al llegar a 00:00 vuelve a empezar en 60:00.
+const CLOCK_TOTAL = 3600;
+const clockStart = Date.now();
+const clocks = $$('[data-clock]');
+function renderClock() {
+  const elapsed = Math.floor((Date.now() - clockStart) / 1000);
+  const left = CLOCK_TOTAL - (elapsed % (CLOCK_TOTAL + 1));
+  const m = Math.floor(left / 60), s = left % 60;
+  const text = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  const urgent = s >= 1 && s <= 10;   // últimos 10 segundos de cada minuto
+  clocks.forEach(c => {
+    $('.clock__t', c).textContent = text;
+    c.classList.toggle('is-urgent', urgent);
+  });
+}
+renderClock();
+setInterval(renderClock, 250);
 
 /* ---------- Enlaces externos ---------- */
 $('#wa-btn').href = (CONFIG.WHATSAPP ? `https://wa.me/${CONFIG.WHATSAPP}` : 'https://wa.me/') +
