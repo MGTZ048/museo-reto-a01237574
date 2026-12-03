@@ -1,0 +1,13 @@
+{
+  "name": "museo-reto-a01237574",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Landing page de reservas para el escape room \"Los Secretos del Arocena\" en el Museo Arocena (Torreón, Coahuila).",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0"
+  }
+}

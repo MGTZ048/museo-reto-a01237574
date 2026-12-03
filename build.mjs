@@ -20,7 +20,7 @@ if (!config.SUPABASE_URL || !config.SUPABASE_ANON_KEY) {
 
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist');
-for (const p of ['index.html', 'css', 'js', 'assets']) {
+for (const p of ['index.html', 'generador.html', 'css', 'js', 'assets']) {
   if (existsSync(p)) cpSync(p, `dist/${p}`, { recursive: true });
 }
 writeFileSync('dist/js/config.js', `window.ENV = ${JSON.stringify(config)};\n`);

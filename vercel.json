@@ -3,5 +3,24 @@
   "framework": null,
   "buildCommand": "node build.mjs",
   "outputDirectory": "dist",
-  "installCommand": ""
+  "installCommand": "npm install --omit=dev",
+  "functions": {
+    "api/generador.js": { "maxDuration": 300 }
+  },
+  "rewrites": [
+    { "source": "/generador", "destination": "/generador.html" }
+  ],
+  "headers": [
+    {
+      "source": "/generador(.html)?",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+    }
+  ]
 }
