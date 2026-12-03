@@ -1,17 +1,21 @@
 // Generador de acertijos · chat con IA (función del servidor en Vercel)
+// Usa la API GRATIS de Google Gemini (free tier de Google AI Studio).
 // Las llaves viven SOLO aquí, como variables de entorno de Vercel:
 //   GENERADOR_PASSWORD  contraseña del personal del museo
-//   ANTHROPIC_API_KEY   llave de la API de Claude
+//   GEMINI_API_KEY      llave de Google AI Studio
 // El navegador nunca ve la llave: solo recibe el texto de la respuesta, en vivo.
 
-import Anthropic from '@anthropic-ai/sdk';
 import { createHmac, createHash, timingSafeEqual } from 'node:crypto';
 
-const MODEL = 'claude-opus-5-5';
+// Modelo Flash estable del free tier (docs de Gemini, dic. 2026). Se puede cambiar con GEMINI_MODEL.
+const MODEL_DEFAULT = 'gemini-3.8-flash';
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const TOKEN_HORAS = 12;
 const MAX_MENSAJES = 40;
 const MAX_CARACTERES = 120000;
 const env = (k) => (process.env[k] || '').trim();
+
+const LIMITE_GRATIS = 'Se alcanzó el límite gratuito, intenta en un minuto.';
 
 const SISTEMA = `Eres diseñadora de escape rooms para "Los Secretos del Arocena", un escape room por equipos dentro del Museo Arocena, en Torreón, Coahuila. Hablas con el personal del museo, en español de México, con calidez y de forma breve.
 
@@ -78,8 +82,7 @@ function cleanMessages(list) {
   })).filter((m) => m.content.trim());
   while (msgs.length && msgs[0].role !== 'user') msgs.shift();        // debe empezar el usuario
   if (!msgs.length || msgs.at(-1).role !== 'user') return null;        // y terminar con el usuario
-  // Une mensajes seguidos del mismo rol (por si se cortó una respuesta)
-  const out = [];
+  const out = [];                                                      // une mensajes seguidos del mismo rol
   for (const m of msgs) {
     if (out.length && out.at(-1).role === m.role) out.at(-1).content += '\n\n' + m.content;
     else out.push({ ...m });
@@ -89,55 +92,80 @@ function cleanMessages(list) {
   return out.length ? out : null;
 }
 
-function errorText(err) {
-  if (err instanceof Anthropic.AuthenticationError) return 'La llave de la API de Claude no es válida. Revisa ANTHROPIC_API_KEY en Vercel.';
-  if (err instanceof Anthropic.PermissionDeniedError) return 'La llave de la API de Claude no tiene permiso para usar este modelo.';
-  if (err instanceof Anthropic.RateLimitError) return 'La IA está ocupada en este momento. Espera un minuto e intenta de nuevo.';
-  if (err instanceof Anthropic.APIConnectionError) return 'No se pudo conectar con la IA. Intenta de nuevo.';
-  if (err instanceof Anthropic.APIError) return `Error de la IA (${err.status ?? '—'}). Intenta de nuevo.`;
-  return 'Error del servidor. Intenta de nuevo.';
+/* ---------- Errores de Gemini → mensajes amables ---------- */
+class GeminiError extends Error {}
+async function geminiError(res) {
+  const body = await res.text().catch(() => '');
+  let status = '', reason = '';
+  try { const e = JSON.parse(body).error || {}; status = e.status || ''; reason = JSON.stringify(e.details || ''); } catch { /* sin cuerpo JSON */ }
+  console.error('[generador] Gemini', res.status, status, body.slice(0, 300));
+  if (res.status === 429 || status === 'RESOURCE_EXHAUSTED') return new GeminiError(LIMITE_GRATIS);
+  if (/API_KEY_INVALID|API key not valid/i.test(body) || res.status === 401) return new GeminiError('La llave de Gemini no es válida. Revisa GEMINI_API_KEY en Vercel.');
+  if (res.status === 403) return new GeminiError('La llave de Gemini no tiene permiso para usar este modelo.');
+  if (res.status === 404) return new GeminiError('El modelo de Gemini no está disponible. Revisa GEMINI_MODEL en Vercel.');
+  if (res.status === 400 && /location|region|FAILED_PRECONDITION/i.test(body + reason)) return new GeminiError('El plan gratuito de Gemini no está disponible para esta cuenta o región.');
+  if (res.status >= 500) return new GeminiError('Gemini no está disponible en este momento. Intenta en un minuto.');
+  return new GeminiError(`Error de la IA (${res.status}). Intenta de nuevo.`);
 }
+const BLOQUEO = 'La IA no quiso responder esta petición. Intenta escribirla de otra forma.';
+const FIN_BLOQUEADO = new Set(['SAFETY', 'RECITATION', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII', 'LANGUAGE']);
 
 /* ---------- Chat en vivo ---------- */
-// La respuesta es NDJSON: una línea por evento → {"d":"texto"} … {"fin":true} o {"error":"…"}
+// La respuesta al navegador es NDJSON: una línea por evento → {"d":"texto"} … {"fin":true} o {"error":"…"}
 function chatStream(messages, signal) {
-  const client = new Anthropic({ apiKey: env('ANTHROPIC_API_KEY') });
-  const params = {
-    model: MODEL,
-    max_tokens: 32000,
-    thinking: { type: 'adaptive' },
-    output_config: { effort: 'medium' },
-    system: SISTEMA,
-    messages,
-  };
   const enc = new TextEncoder();
+  const body = {
+    systemInstruction: { parts: [{ text: SISTEMA }] },
+    contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+    generationConfig: { maxOutputTokens: 16384 },
+  };
+  const url = `${env('GEMINI_API_BASE') || GEMINI_BASE}/models/${env('GEMINI_MODEL') || MODEL_DEFAULT}:streamGenerateContent?alt=sse`;
 
   return new ReadableStream({
     async start(controller) {
       const send = (obj) => controller.enqueue(enc.encode(JSON.stringify(obj) + '\n'));
-      const run = async (withFallback) => {
-        // Con respaldo: si el modelo declina por política, la API reintenta con otro modelo
-        const stream = withFallback
-          ? client.beta.messages.stream({ ...params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }, { signal })
-          : client.messages.stream(params, { signal });
-        let sent = false;
-        try {
-          for await (const ev of stream) {
-            if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') { sent = true; send({ d: ev.delta.text }); }
-          }
-          const msg = await stream.finalMessage();
-          if (msg.stop_reason === 'refusal') send({ error: 'La IA no quiso responder esta petición. Intenta escribirla de otra forma.' });
-          else if (msg.stop_reason === 'max_tokens') send({ aviso: 'La respuesta quedó incompleta. Pide "continúa".' });
-        } catch (err) {
-          if (withFallback && !sent && err instanceof Anthropic.BadRequestError) return run(false); // cuenta sin respaldo
-          throw err;
-        }
-      };
       try {
-        await run(true);
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') }, // la llave va en un encabezado, no en la URL
+          body: JSON.stringify(body),
+          signal,
+        });
+        if (!res.ok) throw await geminiError(res);
+
+        // Gemini manda Server-Sent Events: líneas "data: {json}"
+        const reader = res.body.getReader(), dec = new TextDecoder();
+        let buf = '', finish = '', blocked = false;
+        const handle = (data) => {
+          let chunk; try { chunk = JSON.parse(data); } catch { return; }
+          if (chunk.error) throw Object.assign(new GeminiError(chunk.error.code === 429 ? LIMITE_GRATIS : 'Error de la IA. Intenta de nuevo.'), {});
+          if (chunk.promptFeedback?.blockReason) blocked = true;
+          const cand = chunk.candidates?.[0];
+          for (const part of cand?.content?.parts || []) {
+            if (part.text && !part.thought) send({ d: part.text }); // se omite el "razonamiento" interno
+          }
+          if (cand?.finishReason) finish = cand.finishReason;
+        };
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let nl;
+          while ((nl = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, nl).replace(/\r$/, ''); buf = buf.slice(nl + 1);
+            if (line.startsWith('data:')) handle(line.slice(5).trim());
+          }
+        }
+        if (buf.startsWith('data:')) handle(buf.slice(5).trim());
+
+        if (blocked || FIN_BLOQUEADO.has(finish)) send({ error: BLOQUEO });
+        else if (finish === 'MAX_TOKENS') send({ aviso: 'La respuesta quedó incompleta. Pide "continúa".' });
         send({ fin: true });
       } catch (err) {
-        if (!signal?.aborted) { console.error('[generador]', err?.status, err?.message); send({ error: errorText(err) }); }
+        if (!signal?.aborted) {
+          if (!(err instanceof GeminiError)) console.error('[generador]', err?.message);
+          send({ error: err instanceof GeminiError ? err.message : 'No se pudo conectar con la IA. Intenta de nuevo.' });
+        }
       }
       controller.close();
     },
@@ -152,7 +180,7 @@ export async function POST(request) {
 
   switch (body?.accion) {
     case 'estado':
-      return json({ ok: true, configurado: protegido, ia: protegido && !!env('ANTHROPIC_API_KEY') });
+      return json({ ok: true, configurado: protegido, ia: protegido && !!env('GEMINI_API_KEY') });
 
     case 'login': {
       if (!protegido) return fail(503, 'El generador todavía no tiene contraseña. Agrega GENERADOR_PASSWORD en Vercel.');
@@ -166,7 +194,7 @@ export async function POST(request) {
 
     case 'chat': {
       if (!validToken(body.token)) return fail(401, 'Tu sesión terminó. Vuelve a escribir la contraseña.', { sesion: false });
-      if (!env('ANTHROPIC_API_KEY')) return fail(503, 'Falta la llave de la API de Claude. Agrega ANTHROPIC_API_KEY en Vercel.');
+      if (!env('GEMINI_API_KEY')) return fail(503, 'Falta la llave de Gemini. Agrega GEMINI_API_KEY en Vercel.');
       const messages = cleanMessages(body.messages);
       if (!messages) return fail(400, 'Escribe un mensaje.');
       return new Response(chatStream(messages, request.signal), {

@@ -1,5 +1,5 @@
 // Generador de acertijos · chat con IA
-// El navegador solo habla con /api/generador; la llave de Claude vive en el servidor.
+// El navegador solo habla con /api/generador; la llave de Gemini vive en el servidor.
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
