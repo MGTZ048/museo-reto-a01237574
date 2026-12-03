@@ -2,7 +2,7 @@
 <html lang="es-MX">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0e0d0c">
   <title>Generador de acertijos · Los Secretos del Arocena</title>
@@ -15,149 +15,56 @@
 <body class="gen">
 
   <header class="gen-bar">
-    <div class="gen-bar__inner">
-      <a href="/generador" class="gen-bar__logo">Los Secretos <em>del Arocena</em><span>Generador de acertijos</span></a>
-      <div class="gen-bar__right">
-        <span class="badge" id="mode-badge" hidden></span>
-        <button type="button" class="btn btn--ghost btn--sm" id="logout" hidden>Salir</button>
-      </div>
+    <h1 class="gen-bar__title">Generador de acertijos <span>· Los Secretos <em>del Arocena</em></span></h1>
+    <div class="gen-bar__actions" id="bar-actions" hidden>
+      <button type="button" class="btn btn--ghost btn--sm" id="new-chat">Nuevo chat</button>
+      <button type="button" class="icon-btn" id="logout" aria-label="Salir">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H4"/></svg>
+      </button>
     </div>
   </header>
 
-  <!-- Entrar con contraseña -->
+  <!-- Contraseña -->
   <main class="gen-login" id="login" hidden>
-    <form class="gen-card gen-login__card" id="login-form">
+    <form class="gen-login__card" id="login-form">
       <p class="eyebrow">Solo personal del museo</p>
-      <h1>Generador de acertijos</h1>
-      <label class="field">
-        <span>Contraseña</span>
-        <input type="password" name="password" autocomplete="current-password" required>
-      </label>
+      <h2>Escribe la contraseña</h2>
+      <label class="sr-only" for="pw">Contraseña</label>
+      <input type="password" id="pw" name="password" autocomplete="current-password" placeholder="Contraseña" required>
       <p class="form-error" id="login-error" role="alert" hidden></p>
       <button class="btn btn--gold btn--block" type="submit">Entrar</button>
     </form>
   </main>
 
-  <main class="gen-app" id="app" hidden>
-    <div class="gen-wrap">
-      <div class="notice" id="mode-notice" hidden></div>
-
-      <nav class="gen-tabs" role="tablist" aria-label="Secciones del generador">
-        <button type="button" role="tab" data-gtab="fichas" aria-selected="true">Fichas de obras</button>
-        <button type="button" role="tab" data-gtab="ruta" aria-selected="false">Generar ruta</button>
-        <button type="button" role="tab" data-gtab="suelto" aria-selected="false">Acertijo suelto</button>
-        <button type="button" role="tab" data-gtab="rutas" aria-selected="false">Rutas guardadas</button>
-      </nav>
-
-      <!-- 1. FICHAS -->
-      <section class="gen-panel" data-gpanel="fichas">
-        <div class="cols">
-          <form class="gen-card" id="ficha-form" novalidate>
-            <h2 class="h-card" id="ficha-title">Ficha de la obra</h2>
-            <input type="hidden" name="id">
-            <label class="field"><span>Nombre de la obra *</span><input name="nombre" maxlength="200" required></label>
-            <div class="row2">
-              <label class="field"><span>Autor</span><input name="autor" maxlength="200"></label>
-              <label class="field"><span>Año</span><input name="anio" maxlength="60" placeholder="Ej. 1890 o siglo XIX"></label>
-            </div>
-            <div class="row2">
-              <label class="field"><span>Sala</span><input name="sala" maxlength="120"></label>
-              <label class="field"><span>Tipo</span>
-                <select name="tipo">
-                  <option value="permanente">Colección permanente</option>
-                  <option value="temporal">Exposición temporal</option>
-                </select>
-              </label>
-            </div>
-            <label class="field"><span>Temporada o tema (opcional)</span><input name="temporada" maxlength="120" placeholder="Ej. Día de Muertos, Navidad"></label>
-            <label class="field"><span>Datos históricos y descripción *</span>
-              <textarea name="datos" rows="9" maxlength="8000" required placeholder="Todo lo que la IA puede usar: historia, detalles visibles (colores, objetos, números, inscripciones), técnica… La IA no inventará nada que no esté aquí."></textarea>
-              <small class="hint"><span id="datos-count">0</span> / 8000</small>
-            </label>
-            <p class="form-error" id="ficha-error" role="alert" hidden></p>
-            <div class="actions">
-              <button class="btn btn--gold" type="submit">Guardar ficha</button>
-              <button class="btn btn--ghost" type="button" id="ficha-cancel" hidden>Cancelar edición</button>
-            </div>
-          </form>
-
-          <div>
-            <h2 class="h-card">Fichas guardadas <span class="count" id="fichas-count"></span></h2>
-            <div class="list" id="fichas-list"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 2. GENERAR RUTA -->
-      <section class="gen-panel" data-gpanel="ruta" hidden>
-        <form class="gen-card" id="ruta-form">
-          <h2 class="h-card">Generar ruta completa</h2>
-          <p class="muted">Elige de 5 a 6 obras en el orden de la ruta. La respuesta de cada acertijo lleva a la obra siguiente.</p>
-          <div class="pick" id="pick-list"></div>
-          <p class="muted small" id="pick-status"></p>
-          <div class="row3">
-            <fieldset class="field">
-              <legend>Modalidad</legend>
-              <div class="seg2">
-                <label><input type="radio" name="modalidad" value="dia" checked><span>Día · todas las edades</span></label>
-                <label><input type="radio" name="modalidad" value="noche"><span>Noche · jóvenes y adultos</span></label>
-              </div>
-            </fieldset>
-            <fieldset class="field">
-              <legend>Dificultad</legend>
-              <div class="seg3">
-                <label><input type="radio" name="dificultad" value="facil"><span>Fácil</span></label>
-                <label><input type="radio" name="dificultad" value="media" checked><span>Media</span></label>
-                <label><input type="radio" name="dificultad" value="dificil"><span>Difícil</span></label>
-              </div>
-            </fieldset>
-            <label class="field"><span>Temporada o tema (opcional)</span><input name="temporada" maxlength="120" placeholder="Ej. Navidad"></label>
-          </div>
-          <p class="form-error" id="ruta-error" role="alert" hidden></p>
-          <button class="btn btn--gold" type="submit" id="ruta-submit">Generar ruta</button>
-        </form>
-
-        <div id="editor"></div>
-      </section>
-
-      <!-- 3. ACERTIJO SUELTO -->
-      <section class="gen-panel" data-gpanel="suelto" hidden>
-        <form class="gen-card" id="suelto-form">
-          <h2 class="h-card">Generar un acertijo suelto</h2>
-          <p class="muted">3 propuestas para una sola obra, por si quieres cambiar un acertijo de la ruta.</p>
-          <div class="row3">
-            <label class="field"><span>Obra</span><select name="ficha" id="suelto-ficha"></select></label>
-            <label class="field"><span>Modalidad</span>
-              <select name="modalidad"><option value="dia">Día · todas las edades</option><option value="noche">Noche · jóvenes y adultos</option></select>
-            </label>
-            <label class="field"><span>Dificultad</span>
-              <select name="dificultad"><option value="facil">Fácil</option><option value="media" selected>Media</option><option value="dificil">Difícil</option></select>
-            </label>
-          </div>
-          <label class="field"><span>Temporada o tema (opcional)</span><input name="temporada" maxlength="120"></label>
-          <p class="form-error" id="suelto-error" role="alert" hidden></p>
-          <button class="btn btn--gold" type="submit">Generar 3 propuestas</button>
-        </form>
-        <div id="suelto-out"></div>
-      </section>
-
-      <!-- 4. RUTAS GUARDADAS -->
-      <section class="gen-panel" data-gpanel="rutas" hidden>
-        <div class="gen-card filters">
-          <h2 class="h-card">Rutas guardadas</h2>
-          <div class="row3">
-            <label class="field"><span>Estado</span>
-              <select id="f-estado"><option value="aprobada">Aprobadas</option><option value="borrador">Borradores</option><option value="">Todas</option></select>
-            </label>
-            <label class="field"><span>Modalidad</span>
-              <select id="f-modalidad"><option value="">Todas</option><option value="dia">Día</option><option value="noche">Noche</option></select>
-            </label>
-            <label class="field"><span>Temporada</span><select id="f-temporada"><option value="">Todas</option></select></label>
-          </div>
-        </div>
-        <div class="list" id="rutas-list"></div>
-      </section>
+  <!-- Chat -->
+  <main class="chat" id="chat" hidden>
+    <div class="quick" role="group" aria-label="Pedidos rápidos">
+      <button type="button" data-quick="Crea una ruta de 5 acertijos para la modalidad de DÍA (todas las edades, también niños), con secreto final.">Ruta de 5 acertijos (de día)</button>
+      <button type="button" data-quick="Crea una ruta de 5 acertijos para la modalidad de NOCHE (jóvenes y adultos, ambiente de misterio), con secreto final.">Ruta de 5 acertijos (de noche)</button>
+      <button type="button" data-quick="Crea acertijos de temporada: 3 para Día de Muertos y 3 para Navidad.">Acertijos de temporada (Día de Muertos / Navidad)</button>
+      <button type="button" data-quick="Quiero un acertijo sobre una obra del museo. Pregúntame primero cuál obra es y qué datos tengo de ella.">Un acertijo sobre una obra</button>
     </div>
+
+    <div class="messages" id="messages" aria-live="polite">
+      <div class="welcome" id="welcome">
+        <p class="eyebrow">Hola</p>
+        <p>Pídeme una ruta de acertijos, acertijos de temporada o uno sobre una obra. Después puedes pedirme cambios como <em>“hazlo más difícil”</em> o <em>“cambia el 3”</em>.</p>
+      </div>
+    </div>
+
+    <form class="composer" id="composer">
+      <div class="composer__box">
+        <label class="sr-only" for="input">Mensaje</label>
+        <textarea id="input" rows="1" placeholder="Escribe tu mensaje…" maxlength="8000"></textarea>
+        <button type="submit" class="send" id="send" aria-label="Enviar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>
+        </button>
+        <button type="button" class="send send--stop" id="stop" aria-label="Detener" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1"/></svg>
+        </button>
+      </div>
+      <p class="disclaimer">Contenido generado con IA. Verifica los datos históricos con el museo antes de usarlos.</p>
+    </form>
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
