@@ -7,8 +7,11 @@
 
 import { createHmac, createHash, timingSafeEqual } from 'node:crypto';
 
-// Modelo Flash estable del free tier (docs de Gemini, dic. 2026). Se puede cambiar con GEMINI_MODEL.
-const MODEL_DEFAULT = 'gemini-3.8-flash';
+// Modelos del free tier (docs de Gemini, dic. 2026), en orden de preferencia.
+// Si uno está saturado (503) o sin cupo (429), se intenta el siguiente.
+// Se puede cambiar con GEMINI_MODEL (uno o varios separados por coma).
+const MODELOS_DEFAULT = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+const REINTENTABLE = new Set([429, 500, 502, 503, 504]);
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const TOKEN_HORAS = 12;
 const MAX_MENSAJES = 40;
@@ -94,11 +97,10 @@ function cleanMessages(list) {
 
 /* ---------- Errores de Gemini → mensajes amables ---------- */
 class GeminiError extends Error {}
-async function geminiError(res) {
-  const body = await res.text().catch(() => '');
+async function geminiError(res, body) {
   let status = '', reason = '';
   try { const e = JSON.parse(body).error || {}; status = e.status || ''; reason = JSON.stringify(e.details || ''); } catch { /* sin cuerpo JSON */ }
-  console.error('[generador] Gemini', res.status, status, body.slice(0, 300));
+  console.error('[generador] Gemini', res.status, status, String(body).slice(0, 300));
   if (res.status === 429 || status === 'RESOURCE_EXHAUSTED') return new GeminiError(LIMITE_GRATIS);
   if (/API_KEY_INVALID|API key not valid/i.test(body) || res.status === 401) return new GeminiError('La llave de Gemini no es válida. Revisa GEMINI_API_KEY en Vercel.');
   if (res.status === 403) return new GeminiError('La llave de Gemini no tiene permiso para usar este modelo.');
@@ -119,19 +121,35 @@ function chatStream(messages, signal) {
     contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
     generationConfig: { maxOutputTokens: 16384 },
   };
-  const url = `${env('GEMINI_API_BASE') || GEMINI_BASE}/models/${env('GEMINI_MODEL') || MODEL_DEFAULT}:streamGenerateContent?alt=sse`;
+  const modelos = env('GEMINI_MODEL') ? env('GEMINI_MODEL').split(',').map((m) => m.trim()).filter(Boolean) : MODELOS_DEFAULT;
+  const urlDe = (m) => `${env('GEMINI_API_BASE') || GEMINI_BASE}/models/${m}:streamGenerateContent?alt=sse`;
+
+  // Pide la respuesta al primer modelo disponible; si está saturado o sin cupo, pasa al siguiente.
+  async function conectar() {
+    let ultimo;
+    for (const [i, modelo] of modelos.entries()) {
+      const res = await fetch(urlDe(modelo), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') }, // la llave va en un encabezado, no en la URL
+        body: JSON.stringify(body),
+        signal,
+      });
+      if (res.ok) { console.log('[generador] modelo', modelo); return res; }
+      const texto = await res.text().catch(() => '');
+      ultimo = { res, texto };
+      const esUltimo = i === modelos.length - 1;
+      if (esUltimo || !(REINTENTABLE.has(res.status) || res.status === 404)) break;
+      console.warn('[generador]', modelo, res.status, '→ probando', modelos[i + 1]);
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    throw await geminiError(ultimo.res, ultimo.texto);
+  }
 
   return new ReadableStream({
     async start(controller) {
       const send = (obj) => controller.enqueue(enc.encode(JSON.stringify(obj) + '\n'));
       try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') }, // la llave va en un encabezado, no en la URL
-          body: JSON.stringify(body),
-          signal,
-        });
-        if (!res.ok) throw await geminiError(res);
+        const res = await conectar();
 
         // Gemini manda Server-Sent Events: líneas "data: {json}"
         const reader = res.body.getReader(), dec = new TextDecoder();
