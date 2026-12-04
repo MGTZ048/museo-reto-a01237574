@@ -7,10 +7,14 @@
 
 import { createHmac, createHash, timingSafeEqual } from 'node:crypto';
 
-// Modelos del free tier (docs de Gemini, dic. 2026), en orden de preferencia.
-// Si uno está saturado (503) o sin cupo (429), se intenta el siguiente.
+// Modelos del free tier (docs de Gemini, dic. 2026), en orden de preferencia: primero el más rápido.
+// Si uno está saturado (503), sin cupo (429) o tarda más de 15 s en empezar, se intenta el siguiente.
 // Se puede cambiar con GEMINI_MODEL (uno o varios separados por coma).
-const MODELOS_DEFAULT = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+// Medido con la llave real (dic. 2026): los "lite" empiezan a escribir en 1–5 s; los "flash" piensan
+// antes de escribir (18–35 s) o están saturados, por eso quedan al final como respaldo.
+const MODELOS_DEFAULT = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'];
+const ESPERA_MS = Number(process.env.GEMINI_ESPERA_MS) || 15000; // si un modelo no empieza a escribir en 15 s, se pasa al siguiente
+// (al último no se le corta: ya no hay otro al cual pasar)
 const REINTENTABLE = new Set([429, 500, 502, 503, 504]);
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const TOKEN_HORAS = 12;
@@ -124,61 +128,22 @@ function chatStream(messages, signal) {
   const modelos = env('GEMINI_MODEL') ? env('GEMINI_MODEL').split(',').map((m) => m.trim()).filter(Boolean) : MODELOS_DEFAULT;
   const urlDe = (m) => `${env('GEMINI_API_BASE') || GEMINI_BASE}/models/${m}:streamGenerateContent?alt=sse`;
 
-  // Pide la respuesta al primer modelo disponible; si está saturado o sin cupo, pasa al siguiente.
-  async function conectar() {
-    let ultimo;
-    for (const [i, modelo] of modelos.entries()) {
-      const res = await fetch(urlDe(modelo), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') }, // la llave va en un encabezado, no en la URL
-        body: JSON.stringify(body),
-        signal,
-      });
-      if (res.ok) { console.log('[generador] modelo', modelo); return res; }
-      const texto = await res.text().catch(() => '');
-      ultimo = { res, texto };
-      const esUltimo = i === modelos.length - 1;
-      if (esUltimo || !(REINTENTABLE.has(res.status) || res.status === 404)) break;
-      console.warn('[generador]', modelo, res.status, '→ probando', modelos[i + 1]);
-      await new Promise((r) => setTimeout(r, 300));
-    }
-    throw await geminiError(ultimo.res, ultimo.texto);
-  }
-
   return new ReadableStream({
     async start(controller) {
       const send = (obj) => controller.enqueue(enc.encode(JSON.stringify(obj) + '\n'));
+      let ultimoError;
       try {
-        const res = await conectar();
-
-        // Gemini manda Server-Sent Events: líneas "data: {json}"
-        const reader = res.body.getReader(), dec = new TextDecoder();
-        let buf = '', finish = '', blocked = false;
-        const handle = (data) => {
-          let chunk; try { chunk = JSON.parse(data); } catch { return; }
-          if (chunk.error) throw Object.assign(new GeminiError(chunk.error.code === 429 ? LIMITE_GRATIS : 'Error de la IA. Intenta de nuevo.'), {});
-          if (chunk.promptFeedback?.blockReason) blocked = true;
-          const cand = chunk.candidates?.[0];
-          for (const part of cand?.content?.parts || []) {
-            if (part.text && !part.thought) send({ d: part.text }); // se omite el "razonamiento" interno
-          }
-          if (cand?.finishReason) finish = cand.finishReason;
-        };
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buf += dec.decode(value, { stream: true });
-          let nl;
-          while ((nl = buf.indexOf('\n')) >= 0) {
-            const line = buf.slice(0, nl).replace(/\r$/, ''); buf = buf.slice(nl + 1);
-            if (line.startsWith('data:')) handle(line.slice(5).trim());
-          }
+        // Prueba los modelos en orden. Si uno falla (saturado, sin cupo) o no empieza a escribir
+        // en ESPERA_MS, pasa al siguiente. Una vez que empezó a escribir, ya no se cambia.
+        for (const [i, modelo] of modelos.entries()) {
+          if (signal?.aborted) break;
+          const r = await intentar(modelo, send, i === modelos.length - 1);
+          if (r === 'ok') { send({ fin: true }); controller.close(); return; }
+          ultimoError = r;
+          if (r instanceof GeminiError && !r.reintentable) break;
+          if (i < modelos.length - 1) console.warn('[generador]', modelo, r.motivo || r.message, '→ probando', modelos[i + 1]);
         }
-        if (buf.startsWith('data:')) handle(buf.slice(5).trim());
-
-        if (blocked || FIN_BLOQUEADO.has(finish)) send({ error: BLOQUEO });
-        else if (finish === 'MAX_TOKENS') send({ aviso: 'La respuesta quedó incompleta. Pide "continúa".' });
-        send({ fin: true });
+        throw ultimoError || new GeminiError('No se pudo conectar con la IA. Intenta de nuevo.');
       } catch (err) {
         if (!signal?.aborted) {
           if (!(err instanceof GeminiError)) console.error('[generador]', err?.message);
@@ -188,6 +153,73 @@ function chatStream(messages, signal) {
       controller.close();
     },
   });
+
+  // Un intento con un modelo. Devuelve 'ok' o un error (con .reintentable si conviene probar otro modelo).
+  async function intentar(modelo, send, esUltimo) {
+    const ctrl = new AbortController();
+    const cortar = () => ctrl.abort();
+    signal?.addEventListener('abort', cortar);
+    let escribio = false, vencido = false;
+    const reloj = esUltimo ? null : setTimeout(() => { if (!escribio) { vencido = true; ctrl.abort(); } }, ESPERA_MS);
+    const lento = () => Object.assign(new GeminiError('La IA tardó demasiado en responder. Intenta de nuevo.'), { reintentable: true, motivo: `sin respuesta en ${ESPERA_MS / 1000} s` });
+    try {
+      const res = await fetch(urlDe(modelo), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') }, // la llave va en un encabezado, no en la URL
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) {
+        const texto = await res.text().catch(() => '');
+        const e = await geminiError(res, texto);
+        e.reintentable = REINTENTABLE.has(res.status) || res.status === 404;
+        e.motivo = `HTTP ${res.status}`;
+        return e;
+      }
+
+      // Gemini manda Server-Sent Events: líneas "data: {json}"
+      const reader = res.body.getReader(), dec = new TextDecoder();
+      let buf = '', finish = '', blocked = false;
+      const handle = (data) => {
+        let chunk; try { chunk = JSON.parse(data); } catch { return; }
+        if (chunk.error) throw Object.assign(new GeminiError(chunk.error.code === 429 ? LIMITE_GRATIS : 'Error de la IA. Intenta de nuevo.'), { reintentable: !escribio, motivo: 'error en el stream' });
+        if (chunk.promptFeedback?.blockReason) blocked = true;
+        const cand = chunk.candidates?.[0];
+        for (const part of cand?.content?.parts || []) {
+          if (part.text && !part.thought) { // se omite el "razonamiento" interno
+            if (!escribio) { escribio = true; clearTimeout(reloj); console.log('[generador] modelo', modelo); }
+            send({ d: part.text });
+          }
+        }
+        if (cand?.finishReason) finish = cand.finishReason;
+      };
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, nl).replace(/\r$/, ''); buf = buf.slice(nl + 1);
+          if (line.startsWith('data:')) handle(line.slice(5).trim());
+        }
+      }
+      if (buf.startsWith('data:')) handle(buf.slice(5).trim());
+
+      if (blocked || FIN_BLOQUEADO.has(finish)) send({ error: BLOQUEO });
+      else if (finish === 'MAX_TOKENS') send({ aviso: 'La respuesta quedó incompleta. Pide "continúa".' });
+      else if (!escribio) return Object.assign(new GeminiError('La IA no respondió. Intenta de nuevo.'), { reintentable: true, motivo: 'respuesta vacía' });
+      return 'ok';
+    } catch (err) {
+      if (vencido) return lento();
+      if (signal?.aborted) throw err;
+      if (err instanceof GeminiError) { if (escribio) throw err; return err; }
+      if (escribio) throw err;
+      return Object.assign(new GeminiError('No se pudo conectar con la IA. Intenta de nuevo.'), { reintentable: true, motivo: err?.message });
+    } finally {
+      clearTimeout(reloj);
+      signal?.removeEventListener('abort', cortar);
+    }
+  }
 }
 
 /* ---------- Entrada ---------- */

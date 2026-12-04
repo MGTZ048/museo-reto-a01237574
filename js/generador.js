@@ -148,7 +148,9 @@ function messageHTML(m, i) {
   const parts = parse(m.content || '');
   let n = 0;
   const body = parts.map((p) => (p.text !== undefined ? markdown(p.text) : cardHTML(p, `${i}-${n++}`))).join('');
-  const typing = m.streaming && !m.content ? '<p class="typing" aria-label="Pensando"><span></span><span></span><span></span></p>' : '';
+  const typing = m.streaming
+    ? `<p class="typing${m.content ? ' typing--mini' : ''}" role="status"><span></span><span></span><span></span><em>${m.content ? 'Escribiendo…' : 'La IA está creando tus acertijos…'}</em></p>`
+    : '';
   return `<div class="msg msg--ai">
     <div class="ai">${body}${typing}
       ${m.error ? `<p class="msg-error">${esc(m.error)}</p>` : ''}
